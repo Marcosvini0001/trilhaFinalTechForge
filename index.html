@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Trabalho - Upload Múltiplo</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap');
+        
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f3f4f6;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            padding: 20px;
+        }
+        
+        .container {
+            background-color: #ffffff;
+            padding: 30px;
+            border-radius: 12px;
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+            max-width: 600px;
+            width: 100%;
+        }
+
+        h1 { font-size: 1.75rem; font-weight: 700; color: #1f2937; margin-bottom: 10px; }
+
+        .subtitle { font-size: 1rem; color: #6b7280; margin-bottom: 20px; }
+
+        .form-group { margin-bottom: 20px; }
+
+        label {
+            display: block;
+            font-weight: 600;
+            color: #4b5563;
+            margin-bottom: 8px;
+        }
+
+        input {
+            width: 100%;
+            padding: 10px;
+            border-radius: 8px;
+            border: 1px solid #e5e7eb;
+            margin-bottom: 10px;
+        }
+
+        button {
+            width: 100%;
+            padding: 12px;
+            background-color: #2563eb;
+            color: white;
+            font-weight: 600;
+            border-radius: 8px;
+            cursor: pointer;
+            border: none;
+            margin-top: 8px;
+        }
+
+        button:hover:not(:disabled) { background-color: #1d4ed8; }
+
+        button:disabled { background-color: #93c5fd; cursor: not-allowed; }
+
+        .message-box {
+            margin-top: 20px;
+            padding: 15px;
+            border-radius: 8px;
+            font-weight: 600;
+            display: none;
+        }
+
+        .message-box.success { background: #d1fae5; color: #065f46; border: 1px solid #34d399; }
+        .message-box.error { background: #fee2e2; color: #991b1b; border: 1px solid #f87171; }
+        .message-box.alert { background: #fef3c7; color: #92400e; border: 1px solid #fbbd24; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Cadastro, Login & Upload</h1>
+        <p class="subtitle">Autenticação JWT + Upload protegido.</p>
+
+        <div style="display:grid; gap:18px;">
+
+            <!-- CADASTRO -->
+            <div class="form-group">
+                <h2 style="font-size:1.125rem; font-weight:700;">Criar conta</h2>
+                <label for="username">Usuário</label>
+                <input id="username" type="text" placeholder="seu_usuario" />
+
+                <label for="email">Email</label>
+                <input id="email" type="email" placeholder="seu@exemplo.com" />
+
+                <label for="password">Senha</label>
+                <input id="password" type="password" placeholder="••••••••" />
+
+                <button id="cadastrarBtn" style="background:#10b981;">Cadastrar</button>
+            </div>
+
+            <hr />
+
+            <!-- LOGIN -->
+            <div class="form-group">
+                <h2 style="font-size:1.125rem; font-weight:700;">Login</h2>
+
+                <label for="loginUser">Usuário</label>
+                <input id="loginUser" type="text" placeholder="seu_usuario" />
+
+                <label for="loginPass">Senha</label>
+                <input id="loginPass" type="password" placeholder="••••••••" />
+
+                <button id="loginBtn">Login</button>
+            </div>
+
+            <hr />
+
+            <!-- UPLOAD -->
+            <div class="form-group">
+                <h2 style="font-size:1.125rem; font-weight:700;">Upload de imagens</h2>
+                <label for="arquivoInput">Arquivos:</label>
+                <input type="file" id="arquivoInput" name="meusArquivos" multiple accept="image/png, image/jpeg">
+                <button id="enviarBtn">Enviar Arquivos</button>
+            </div>
+
+            <div id="messageBox" class="message-box"></div>
+        </div>
+    </div>
+
+<script>
+const enviarBtn = document.getElementById('enviarBtn');
+const cadastrarBtn = document.getElementById('cadastrarBtn');
+const loginBtn = document.getElementById('loginBtn');
+const messageBox = document.getElementById('messageBox');
+const arquivoInput = document.getElementById('arquivoInput');
+
+enviarBtn.addEventListener('click', enviarArquivos);
+cadastrarBtn.addEventListener('click', cadastrarUsuario);
+loginBtn.addEventListener('click', login);
+
+// Atualiza UI conforme login
+function updateAuthUI() {
+    const token = localStorage.getItem('token');
+    if (!token) {
+        enviarBtn.disabled = true;
+        enviarBtn.style.opacity = '0.7';
+        exibirMensagem('Você precisa estar logado para enviar arquivos.', 'alert');
+    } else {
+        enviarBtn.disabled = false;
+        enviarBtn.style.opacity = '1';
+        limparMensagem();
+    }
+}
+
+window.addEventListener('storage', e => {
+    if (e.key === 'token') updateAuthUI();
+});
+
+updateAuthUI();
+
+function exibirMensagem(mensagem, tipo) {
+    messageBox.textContent = mensagem;
+    messageBox.className = `message-box ${tipo}`;
+    messageBox.style.display = 'block';
+}
+
+function limparMensagem() {
+    messageBox.textContent = '';
+    messageBox.className = 'message-box';
+    messageBox.style.display = 'none';
+}
+
+async function enviarArquivos() {
+    limparMensagem();
+    const token = localStorage.getItem('token');
+
+    if (!token) {
+        exibirMensagem('Você precisa estar logado.', 'alert');
+        return;
+    }
+
+    enviarBtn.disabled = true;
+    enviarBtn.textContent = 'Enviando...';
+
+    try {
+        const arquivos = arquivoInput.files;
+
+        if (arquivos.length === 0) {
+            exibirMensagem('Nenhum arquivo selecionado.', 'alert');
+            return;
+        }
+
+        const formData = new FormData();
+        for (const arquivo of arquivos) formData.append('files', arquivo);
+
+        // 🔥 ATUALIZADO: /file/upload
+        const resposta = await fetch('/file/upload', {
+            method: 'POST',
+            headers: { 'Authorization': 'Bearer ' + token },
+            body: formData
+        });
+
+        const resultado = await resposta.json();
+
+        if (resposta.ok) {
+            exibirMensagem('Upload realizado com sucesso!', 'success');
+        } else {
+            exibirMensagem(resultado.mensagem || 'Erro no upload.', 'error');
+        }
+
+    } catch (err) {
+        console.error(err);
+        exibirMensagem('Erro de conexão.', 'error');
+    } finally {
+        enviarBtn.disabled = false;
+        enviarBtn.textContent = 'Enviar Arquivos';
+    }
+}
+
+async function cadastrarUsuario() {
+    limparMensagem();
+
+    cadastrarBtn.disabled = true;
+    cadastrarBtn.textContent = 'Cadastrando...';
+
+    const username = document.getElementById('username').value.trim();
+    const email = document.getElementById('email').value.trim();
+    const password = document.getElementById('password').value;
+
+    if (!username || !email || !password) {
+        exibirMensagem('Preencha todos os campos.', 'alert');
+        cadastrarBtn.disabled = false;
+        cadastrarBtn.textContent = 'Cadastrar';
+        return;
+    }
+
+    try {
+        // 🔥 ATUALIZADO: /auth/register
+        const resposta = await fetch('http://localhost:3000/auth/register', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ username, email, password })
+        });
+
+        const corpo = await resposta.json();
+        exibirMensagem(corpo.mensagem, resposta.ok ? 'success' : 'error');
+
+    } catch (err) {
+        console.error(err);
+        exibirMensagem('Erro de conexão.', 'error');
+    } finally {
+        cadastrarBtn.disabled = false;
+        cadastrarBtn.textContent = 'Cadastrar';
+    }
+}
+
+async function login() {
+    limparMensagem();
+
+    const username = document.getElementById('loginUser').value.trim();
+    const password = document.getElementById('loginPass').value;
+
+    if (!username || !password) {
+        exibirMensagem('Preencha usuário e senha.', 'alert');
+        return;
+    }
+
+    loginBtn.disabled = true;
+    loginBtn.textContent = 'Entrando...';
+
+    try {
+        // 🔥 ATUALIZADO: /auth/login
+        const resposta = await fetch('http://localhost:3000/auth/login', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ username, password })
+        });
+
+        const corpo = await resposta.json();
+
+        if (!resposta.ok) {
+            exibirMensagem(corpo.mensagem || 'Erro no login.', 'error');
+            loginBtn.disabled = false;
+            loginBtn.textContent = 'Login';
+            return;
+        }
+
+        // Salvar token
+        localStorage.setItem('token', corpo.token);
+
+        exibirMensagem('Login realizado com sucesso!', 'success');
+
+        updateAuthUI();
+
+    } catch (err) {
+        console.error(err);
+        exibirMensagem('Erro de conexão.', 'error');
+    } finally {
+        loginBtn.disabled = false;
+        loginBtn.textContent = 'Login';
+    }
+}
+</script>
+</body>
+</html>
